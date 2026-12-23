@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { isAdmin } from "@/lib/admin/session";
 import { logout } from "./actions";
+import { AutoRefresh } from "@/components/admin-auto-refresh";
 
 export const metadata: Metadata = { title: { default: "Administration", template: "%s — Administration" }, robots: { index: false, follow: false } };
 
@@ -42,6 +43,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           )}
         </div>
       </header>
+      {authed && <AutoRefresh />}
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
     </div>
   );
