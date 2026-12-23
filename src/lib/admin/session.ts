@@ -7,7 +7,7 @@ const COOKIE = "mky_admin";
 const MAX_AGE = 60 * 60 * 12; // 12 h
 
 const secret = () =>
-  process.env.ADMIN_SESSION_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "";
+  process.env.ADMIN_SESSION_SECRET ?? process.env.ADMIN_PASSWORD ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const sign = (exp: string) => createHmac("sha256", secret()).update(`admin.${exp}`).digest("hex");
 
 /** Adresses e-mail autorisées à administrer le site (variable ADMIN_EMAILS, séparées par des virgules). */
@@ -23,6 +23,21 @@ export function passwordMatches(input: string): boolean {
   const a = createHash("sha256").update(input).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
+}
+
+/** Lien de connexion envoyé par e-mail : jeton signé (sans base de données), valable 15 minutes. */
+export function createLoginToken(email: string): string {
+  const payload = `${Math.floor(Date.now() / 1000) + 900}.${Buffer.from(email.trim().toLowerCase()).toString("base64url")}`;
+  return `${payload}.${createHmac("sha256", secret()).update(`link.${payload}`).digest("hex")}`;
+}
+
+export function verifyLoginToken(token: string): boolean {
+  const [exp, who, mac] = token.split(".");
+  if (!exp || !who || !mac || Number(exp) < Date.now() / 1000) return false;
+  const good = Buffer.from(createHmac("sha256", secret()).update(`link.${exp}.${who}`).digest("hex"));
+  const given = Buffer.from(mac);
+  if (good.length !== given.length || !timingSafeEqual(good, given)) return false;
+  return isAllowedEmail(Buffer.from(who, "base64url").toString());
 }
 
 export async function startSession() {
